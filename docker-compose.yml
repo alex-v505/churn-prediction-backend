@@ -1,0 +1,15 @@
+services:
+  churn-api:
+    build: .
+    image: churn-prediction-backend:latest
+    container_name: churn-prediction-api
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: INFO
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      API_KEY: ${API_KEY:-changeme-local-dev-key}
+    volumes:
+      - ./models:/app/models:ro
+    restart: unless-stopped
