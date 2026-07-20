@@ -1,6 +1,6 @@
 # Customer Churn Prediction — Backend
 
-A backend service that predicts customer churn for a telecom provider: cleaning and preparing the raw data, training a classification model, and serving it through a REST API. No UI here — this is meant to be consumed by a separate frontend project (a dashboard, a retention tool, whatever gets built on top of it).
+A backend service that predicts customer churn for a telecom provider: cleaning and preparing the raw data, training a classification model, and serving it — along with dashboard-ready analytics — through a REST API. No UI here — this is meant to be consumed by a separate frontend project, [`churn-prediction-frontend`](https://github.com/alex-v505/churn-prediction-frontend), an Angular dashboard built on top of it.
 
 I built this around the [IBM Telco Customer Churn dataset](https://github.com/IBM/telco-customer-churn-on-icp4d), a well-known public dataset for churn modeling, so the focus stays on the engineering rather than on sourcing data.
 
@@ -37,6 +37,7 @@ flowchart LR
     E --> F["FastAPI service"]
     F --> G["/customers<br/>data retrieval"]
     F --> H["/predictions<br/>model inference"]
+    F --> J["/analytics<br/>dashboard aggregates"]
     I["Frontend app<br/>separate repo"] -. HTTP .-> F
 ```
 
@@ -166,6 +167,16 @@ Every endpoint except `/health` expects an `X-API-Key` header. The dev default l
 | `POST` | `/api/v1/predictions/churn/batch` | Same, batched (up to 500 at once) |
 | `GET` | `/api/v1/predictions/customers/{customer_id}` | Score a customer that's already in the dataset, by ID |
 
+**Analytics** — the widgets a dashboard actually needs, so the frontend isn't reimplementing aggregation logic on top of `/customers`
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/api/v1/analytics/churn-by-dimension?dimension=Contract` | Churn rate and customer count, grouped by one of a fixed set of columns (contract, internet service, payment method, etc.) |
+| `GET` | `/api/v1/analytics/tenure-distribution?bucket_size=12` | Customer count and churn rate per tenure bucket, for a retention curve |
+| `GET` | `/api/v1/analytics/monthly-charges-distribution?bins=10` | Histogram of monthly charges across the customer base |
+| `GET` | `/api/v1/analytics/feature-importance?top_n=15` | The model's own feature importances, aggregated back to the original business columns |
+| `GET` | `/api/v1/analytics/at-risk-customers?limit=20` | The whole customer base scored and ranked by churn probability, highest risk first |
+
 Full request/response schemas, with examples, are in `/docs` and `/redoc`.
 
 ## Trying it out with curl
@@ -195,7 +206,7 @@ curl -H "X-API-Key: changeme-local-dev-key" \
 ## Tests and code quality
 
 ```bash
-pytest --cov=src/churn_backend --cov-report=term-missing   # 18 tests
+pytest --cov=src/churn_backend --cov-report=term-missing   # 28 tests
 ruff check src tests
 mypy src
 ```

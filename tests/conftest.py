@@ -4,12 +4,16 @@ import os
 
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 os.environ.setdefault("API_KEY", "test-api-key")
 
 from churn_backend.data.preprocessing import clean_dataset, split_features_target  # noqa: E402
 from churn_backend.ml.predict import ModelMetadata, PredictionResult  # noqa: E402
 from churn_backend.ml.train import build_model_pipeline  # noqa: E402
+from churn_backend.services import analytics_service, customer_service, model_service  # noqa: E402
+
+VALID_HEADERS = {"X-API-Key": "test-api-key"}
 
 
 def _raw_row(i: int, tenure: int, monthly: float, total, churn: str) -> dict:
@@ -76,3 +80,33 @@ def fitted_pipeline_and_metadata(clean_customer_df: pd.DataFrame):
 @pytest.fixture
 def sample_prediction_result() -> PredictionResult:
     return PredictionResult(churn_probability=0.82, churn_prediction=True, risk_tier="high")
+
+
+@pytest.fixture
+def client(monkeypatch, clean_customer_df: pd.DataFrame, fitted_pipeline_and_metadata):
+    """A TestClient wired to a synthetic dataset and a pipeline trained on it,
+    so the whole API surface is exercisable without touching real data or a
+    real trained model on disk.
+    """
+    pipeline, metadata = fitted_pipeline_and_metadata
+
+    monkeypatch.setattr(customer_service, "load_processed_dataset", lambda: clean_customer_df)
+    customer_service.refresh_cache()
+
+    monkeypatch.setattr(analytics_service, "load_processed_dataset", lambda: clean_customer_df)
+    analytics_service.refresh_cache()
+
+    monkeypatch.setattr(model_service, "load_pipeline", lambda: pipeline)
+    monkeypatch.setattr(model_service, "load_metadata", lambda: metadata)
+    model_service._get_pipeline.cache_clear()
+    model_service._get_metadata.cache_clear()
+
+    from churn_backend.api.main import app
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    customer_service.refresh_cache()
+    analytics_service.refresh_cache()
+    model_service._get_pipeline.cache_clear()
+    model_service._get_metadata.cache_clear()

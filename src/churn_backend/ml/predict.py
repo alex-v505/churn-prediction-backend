@@ -86,7 +86,7 @@ def load_metadata(path: str | Path | None = None) -> ModelMetadata:
     return ModelMetadata.from_dict(json.loads(metadata_path.read_text(encoding="utf-8")))
 
 
-def _risk_tier(probability: float) -> RiskTier:
+def risk_tier_from_probability(probability: float) -> RiskTier:
     if probability >= 0.7:
         return "high"
     if probability >= 0.4:
@@ -105,5 +105,13 @@ def predict_one(pipeline: Pipeline, features: dict) -> PredictionResult:
     return PredictionResult(
         churn_probability=round(probability, 4),
         churn_prediction=probability >= 0.5,
-        risk_tier=_risk_tier(probability),
+        risk_tier=risk_tier_from_probability(probability),
     )
+
+
+def score_dataframe(pipeline: Pipeline, df: pd.DataFrame) -> pd.Series:
+    """Score every row of ``df`` (must contain at least ``FEATURE_COLUMNS``) in one
+    vectorized call and return the churn probabilities, indexed like ``df``.
+    """
+    probabilities = pipeline.predict_proba(df[FEATURE_COLUMNS])[:, 1]
+    return pd.Series(probabilities, index=df.index, name="churn_probability")

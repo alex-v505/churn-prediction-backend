@@ -140,3 +140,70 @@ class HealthResponse(BaseModel):
     app_name: str
     app_env: str
     model_loaded: bool
+
+
+AnalyticsDimension = Literal[
+    "Contract",
+    "InternetService",
+    "PaymentMethod",
+    "SeniorCitizen",
+    "Partner",
+    "Dependents",
+    "PaperlessBilling",
+    "MultipleLines",
+    "gender",
+]
+
+
+class DimensionBreakdownItem(BaseModel):
+    category: str
+    customer_count: int
+    churn_rate: float = Field(..., ge=0, le=1)
+
+
+class DimensionBreakdownResponse(BaseModel):
+    dimension: AnalyticsDimension
+    items: list[DimensionBreakdownItem]
+
+
+class TenureBucketItem(BaseModel):
+    bucket: str
+    customer_count: int
+    churn_rate: float = Field(..., ge=0, le=1)
+
+
+class TenureDistributionResponse(BaseModel):
+    items: list[TenureBucketItem]
+
+
+class MonthlyChargesBinItem(BaseModel):
+    range_label: str
+    customer_count: int
+
+
+class MonthlyChargesDistributionResponse(BaseModel):
+    items: list[MonthlyChargesBinItem]
+
+
+class FeatureImportanceItem(BaseModel):
+    feature: str
+    importance: float = Field(..., ge=0, le=1)
+
+
+class FeatureImportanceResponse(BaseModel):
+    model_version: str
+    items: list[FeatureImportanceItem]
+
+
+class AtRiskCustomerItem(BaseModel):
+    customerID: str
+    churn_probability: float = Field(..., ge=0, le=1)
+    risk_tier: Literal["low", "medium", "high"]
+    tenure: int
+    contract: str
+    monthly_charges: float
+    actual_churn: int
+
+
+class AtRiskCustomersResponse(BaseModel):
+    items: list[AtRiskCustomerItem]
