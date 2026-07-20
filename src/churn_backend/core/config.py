@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # --- CORS ---
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:4200,http://localhost:3000"
 
     # --- Data ---
     raw_data_path: Path = Path("data/raw/Telco-Customer-Churn.csv")
